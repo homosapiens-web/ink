@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>墨筆 · 寫作工具</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@300;400;500;700&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1a2e;
+    --ink-light: #2d2d4e;
+    --paper: #faf8f4;
+    --paper-warm: #f5f0e8;
+    --accent: #c8813a;
+    --accent-light: #e8a060;
+    --accent-pale: #fdf0e0;
+    --muted: #8a8a9a;
+    --border: #e0dbd0;
+    --sidebar-w: 280px;
+    --toolbar-h: 52px;
+    --progress-fill: #c8813a;
+    --green: #4caf50;
+    --red: #e53935;
+    --blue: #1565c0;
+    --shadow: 0 2px 16px rgba(26,26,46,0.08);
+    --shadow-deep: 0 8px 40px rgba(26,26,46,0.14);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans TC', sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ─── TOP BAR ─── */
+  #topbar {
+    height: var(--toolbar-h);
+    background: var(--ink);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 12px;
+    flex-shrink: 0;
+    z-index: 100;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+  }
+  #topbar .logo {
+    font-family: 'Noto Serif TC', serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--accent-light);
+    margin-right: 8px;
+    white-space: nowrap;
+  }
+  #topbar .sep { width: 1px; height: 28px; background: rgba(255,255,255,0.15); margin: 0 4px; }
+  
+  .tb-btn {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #fff;
+    padding: 4px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: 'Noto Sans TC', sans-serif;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.18s;
+    white-space: nowrap;
+  }
+  .tb-btn:hover { background: rgba(255,255,255,0.18); }
+  .tb-btn.active { background: var(--accent); border-color: var(--accent); }
+  .tb-btn.danger { background: rgba(229,57,53,0.2); border-color: rgba(229,57,53,0.4); }
+  .tb-btn.danger:hover { background: rgba(229,57,53,0.35); }
+
+  #timer-display {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15px;
+    color: var(--accent-light);
+    letter-spacing: 1px;
+    min-width: 72px;
+    text-align: center;
+  }
+
+  #topbar .spacer { flex: 1; }
+
+  /* Progress bar in topbar */
+  #progress-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  #progress-pct {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    color: var(--accent-light);
+    min-width: 44px;
+    text-align: right;
+  }
+  #progress-bar-outer {
+    width: 160px;
+    height: 8px;
+    background: rgba(255,255,255,0.12);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  #progress-bar-inner {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-light));
+    border-radius: 4px;
+    transition: width 0.4s ease;
+  }
+
+  /* ─── FORMATTING TOOLBAR ─── */
+  #fmt-toolbar {
+    height: 42px;
+    background: var(--paper-warm);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 4px;
+    flex-shrink: 0;
+    overflow-x: auto;
+  }
+  .fmt-btn {
+    background: none;
+    border: 1px solid transparent;
+    color: var(--ink);
+    padding: 4px 8px;
+    border-radius: 5px;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    transition: all 0.15s;
+    min-width: 28px;
+    justify-content: center;
+    font-family: 'Noto Sans TC', sans-serif;
+    white-space: nowrap;
+  }
+  .fmt-btn:hover { background: var(--border); border-color: var(--border); }
+  .fmt-btn.active { background: var(--accent-pale); border-color: var(--accent); color: var(--accent); }
+  .fmt-sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+  .fmt-select {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--ink);
+    padding: 3px 6px;
+    border-radius: 5px;
+    font-size: 13px;
+    font-family: 'Noto Sans TC', sans-serif;
+    cursor: pointer;
+    outline: none;
+  }
+
+  /* ─── MAIN LAYOUT ─── */
+  #main {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* ─── SIDEBAR ─── */
+  #sidebar {
+    width: var(--sidebar-w);
+    background: #fff;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex-shrink: 0;
+    transition: width 0.25s ease;
+  }
+  #sidebar.collapsed { width: 0; }
+
+  .sidebar-section {
+    border-bottom: 1px solid var(--border);
+    padding: 14px 16px;
+  }
+  .sidebar-section:last-child { border-bottom: none; flex: 1; overflow-y: auto; }
+
+  .sidebar-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+
+  /* Goal Setup */
+  .goal-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .goal-row label { font-size: 13px; color: var(--ink-light); min-width: 60px; }
+  .goal-input {
+    flex: 1;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 13px;
+    font-family: 'Noto Sans TC', sans-serif;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .goal-input:focus { border-color: var(--accent); }
+
+  /* Stats */
+  .stat-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 0;
+    border-bottom: 1px dashed var(--border);
+  }
+  .stat-item:last-child { border-bottom: none; }
+  .stat-key { font-size: 12px; color: var(--muted); }
+  .stat-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .stat-val.accent { color: var(--accent); }
+
+  /* Big progress ring */
+  #ring-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 0 8px;
+  }
+  #progress-ring-svg { width: 100px; height: 100px; }
+  #ring-pct-text {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--ink);
+    margin-top: 6px;
+  }
+  #ring-label { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* Full progress bar in sidebar */
+  .sidebar-progress {
+    height: 10px;
+    background: var(--border);
+    border-radius: 5px;
+    overflow: hidden;
+    margin: 6px 0;
+  }
+  .sidebar-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-light));
+    border-radius: 5px;
+    transition: width 0.4s ease;
+    width: 0%;
+  }
+
+  /* TOC */
+  #toc-list {
+    list-style: none;
+    padding: 0;
+    overflow-y: auto;
+    max-height: 220px;
+  }
+  #toc-list li {
+    padding: 4px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--ink-light);
+    border-left: 2px solid transparent;
+    transition: all 0.15s;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #toc-list li:hover { background: var(--accent-pale); border-color: var(--accent); color: var(--accent); }
+  #toc-list li.h1 { font-weight: 700; font-size: 13px; }
+  #toc-list li.h2 { padding-left: 14px; }
+  #toc-list li.h3 { padding-left: 24px; font-size: 11px; color: var(--muted); }
+
+  /* ─── EDITOR AREA ─── */
+  #editor-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  #editor {
+    flex: 1;
+    padding: 40px 60px;
+    font-family: 'Noto Serif TC', serif;
+    font-size: 16px;
+    line-height: 2;
+    color: var(--ink);
+    outline: none;
+    overflow-y: auto;
+    caret-color: var(--accent);
+    max-width: 860px;
+    margin: 0 auto;
+    width: 100%;
+    min-height: 100%;
+  }
+
+  #editor:empty::before {
+    content: attr(data-placeholder);
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  #editor h1 { font-size: 28px; font-weight: 700; margin: 24px 0 12px; color: var(--ink); border-bottom: 2px solid var(--border); padding-bottom: 6px; }
+  #editor h2 { font-size: 22px; font-weight: 600; margin: 20px 0 10px; color: var(--ink); }
+  #editor h3 { font-size: 18px; font-weight: 600; margin: 16px 0 8px; color: var(--ink-light); }
+  #editor p, #editor div { margin: 0; }
+  #editor b, #editor strong { font-weight: 700; }
+  #editor i, #editor em { font-style: italic; }
+  #editor u { text-decoration: underline; }
+  #editor s { text-decoration: line-through; }
+
+  /* ─── BOTTOM BAR ─── */
+  #bottombar {
+    height: 28px;
+    background: var(--ink-light);
+    color: rgba(255,255,255,0.7);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 16px;
+    font-size: 11px;
+    font-family: 'JetBrains Mono', monospace;
+    flex-shrink: 0;
+    letter-spacing: 0.5px;
+  }
+  #bottombar span { opacity: 0.7; }
+  #bottombar .dot { color: var(--accent-light); }
+
+  /* ─── MODALS ─── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(4px);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: #fff;
+    border-radius: 14px;
+    padding: 28px 32px;
+    max-width: 520px;
+    width: 90%;
+    box-shadow: var(--shadow-deep);
+    transform: translateY(20px);
+    transition: transform 0.2s;
+  }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal h2 { font-family: 'Noto Serif TC', serif; font-size: 20px; margin-bottom: 18px; color: var(--ink); }
+  .modal-row { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .modal-btn {
+    flex: 1;
+    padding: 12px;
+    border-radius: 10px;
+    border: 2px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+    text-align: center;
+    font-size: 14px;
+    font-family: 'Noto Sans TC', sans-serif;
+    transition: all 0.18s;
+    min-width: 120px;
+  }
+  .modal-btn:hover { border-color: var(--accent); background: var(--accent-pale); }
+  .modal-btn .icon { font-size: 24px; display: block; margin-bottom: 4px; }
+  .modal-close { 
+    margin-top: 14px; width: 100%;
+    padding: 9px; border: 1px solid var(--border); border-radius: 8px;
+    background: none; font-size: 14px; cursor: pointer; color: var(--muted);
+    font-family: 'Noto Sans TC', sans-serif;
+  }
+  .modal-close:hover { background: var(--border); }
+
+  /* Correction modal */
+  #correction-area {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 14px;
+    font-family: 'Noto Serif TC', serif;
+    line-height: 1.8;
+    min-height: 120px;
+    max-height: 240px;
+    overflow-y: auto;
+    outline: none;
+    margin-bottom: 12px;
+    background: var(--paper-warm);
+  }
+  .modal-row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .modal-action-btn {
+    flex: 1;
+    padding: 8px 12px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: 'Noto Sans TC', sans-serif;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .modal-action-btn:hover { background: var(--accent-pale); border-color: var(--accent); }
+  .modal-action-btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .modal-action-btn.primary:hover { background: var(--ink-light); }
+
+  /* Goal Modal */
+  #goal-modal-input {
+    width: 100%;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 20px;
+    font-family: 'JetBrains Mono', monospace;
+    outline: none;
+    text-align: center;
+    margin: 12px 0;
+    transition: border-color 0.15s;
+  }
+  #goal-modal-input:focus { border-color: var(--accent); }
+
+  /* Notification toast */
+  #toast {
+    position: fixed;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--ink);
+    color: #fff;
+    padding: 10px 22px;
+    border-radius: 24px;
+    font-size: 14px;
+    font-family: 'Noto Sans TC', sans-serif;
+    z-index: 2000;
+    opacity: 0;
+    transition: all 0.25s;
+    pointer-events: none;
+    box-shadow: var(--shadow-deep);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Scrollbars */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+  /* Resizable sidebar toggle btn */
+  #sidebar-toggle {
+    position: absolute;
+    left: var(--sidebar-w);
+    top: 50%;
+    transform: translateY(-50%);
+    width: 18px;
+    height: 40px;
+    background: var(--border);
+    border: none;
+    cursor: pointer;
+    border-radius: 0 6px 6px 0;
+    font-size: 10px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.25s;
+    z-index: 10;
+  }
+  #sidebar-toggle:hover { background: var(--accent); color: #fff; }
+
+  /* Highlight spellcheck areas */
+  .corrected { background: #fff9c4; border-radius: 2px; }
+
+  @media (max-width: 700px) {
+    #editor { padding: 24px 16px; font-size: 15px; }
+    #sidebar { display: none; }
+    #progress-bar-outer { width: 90px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <span class="logo">墨筆</span>
+  <div class="sep"></div>
+  <button class="tb-btn" id="btn-goal" onclick="openGoalModal()">🎯 目標</button>
+  <div class="sep"></div>
+  <button class="tb-btn" id="btn-timer" onclick="toggleTimer()">▶ 計時</button>
+  <span id="timer-display">00:00</span>
+  <div class="sep"></div>
+  <div id="progress-wrap">
+    <span id="progress-pct">0%</span>
+    <div id="progress-bar-outer">
+      <div id="progress-bar-inner"></div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <button class="tb-btn" onclick="openCorrectionModal()">✏️ 校正</button>
+  <button class="tb-btn" onclick="copyText()">📋 複製</button>
+  <button class="tb-btn" onclick="openExportModal()">📤 匯出</button>
+  <button class="tb-btn" id="btn-sidebar-top" onclick="toggleSidebar()" title="切換側邊欄">☰</button>
+</div>
+
+<!-- FORMATTING TOOLBAR -->
+<div id="fmt-toolbar">
+  <select class="fmt-select" id="heading-select" onchange="applyHeading(this.value)" title="標題">
+    <option value="">段落</option>
+    <option value="h1">標題 1</option>
+    <option value="h2">標題 2</option>
+    <option value="h3">標題 3</option>
+  </select>
+  <div class="fmt-sep"></div>
+  <button class="fmt-btn" onclick="execCmd('bold')" title="粗體 (Ctrl+B)"><b>B</b></button>
+  <button class="fmt-btn" onclick="execCmd('italic')" title="斜體 (Ctrl+I)"><i>I</i></button>
+  <button class="fmt-btn" onclick="execCmd('underline')" title="底線 (Ctrl+U)"><u>U</u></button>
+  <button class="fmt-btn" onclick="execCmd('strikeThrough')" title="刪除線"><s>S</s></button>
+  <div class="fmt-sep"></div>
+  <button class="fmt-btn" onclick="execCmd('justifyLeft')" title="靠左">≡←</button>
+  <button class="fmt-btn" onclick="execCmd('justifyCenter')" title="置中">≡</button>
+  <button class="fmt-btn" onclick="execCmd('justifyRight')" title="靠右">≡→</button>
+  <div class="fmt-sep"></div>
+  <button class="fmt-btn" onclick="execCmd('insertUnorderedList')" title="無序清單">• 清單</button>
+  <button class="fmt-btn" onclick="execCmd('insertOrderedList')" title="有序清單">1. 清單</button>
+  <div class="fmt-sep"></div>
+  <button class="fmt-btn" onclick="insertHR()" title="水平線">─ 分隔</button>
+  <button class="fmt-btn" onclick="updateTOC()" title="更新目錄">📑 目錄</button>
+  <div class="fmt-sep"></div>
+  <button class="fmt-btn" onclick="execCmd('removeFormat')" title="清除格式">🚫 格式</button>
+  <div class="fmt-sep"></div>
+  <select class="fmt-select" id="font-size-select" onchange="applyFontSize(this.value)" title="字體大小">
+    <option value="">字級</option>
+    <option value="1">最小</option>
+    <option value="2">小</option>
+    <option value="3">一般</option>
+    <option value="4">大</option>
+    <option value="5">更大</option>
+    <option value="6">最大</option>
+  </select>
+  <input type="color" id="text-color" title="文字顏色" style="width:28px;height:26px;border:1px solid var(--border);border-radius:5px;cursor:pointer;padding:1px;" onchange="applyColor(this.value)" value="#1a1a2e">
+</div>
+
+<!-- MAIN AREA -->
+<div id="main" style="position:relative;">
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <!-- Goal & Stats -->
+    <div class="sidebar-section">
+      <div class="sidebar-label">寫作目標</div>
+      <div id="ring-wrap">
+        <svg id="progress-ring-svg" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="42" fill="none" stroke="#e0dbd0" stroke-width="8"/>
+          <circle id="ring-progress" cx="50" cy="50" r="42" fill="none" stroke="var(--accent)" stroke-width="8"
+            stroke-dasharray="263.9" stroke-dashoffset="263.9"
+            stroke-linecap="round" transform="rotate(-90 50 50)"
+            style="transition: stroke-dashoffset 0.4s ease;"/>
+        </svg>
+        <div id="ring-pct-text">0%</div>
+        <div id="ring-label">距目標 <span id="ring-remaining">--</span> 字</div>
+      </div>
+      <div class="sidebar-progress">
+        <div class="sidebar-progress-fill" id="sidebar-progress-fill"></div>
+      </div>
+    </div>
+
+    <!-- Live Stats -->
+    <div class="sidebar-section">
+      <div class="sidebar-label">即時統計</div>
+      <div class="stat-item"><span class="stat-key">總字數（含標點）</span><span class="stat-val accent" id="stat-total">0</span></div>
+      <div class="stat-item"><span class="stat-key">字數（不含標點）</span><span class="stat-val" id="stat-no-punct">0</span></div>
+      <div class="stat-item"><span class="stat-key">英文單字</span><span class="stat-val" id="stat-words">0</span></div>
+      <div class="stat-item"><span class="stat-key">中文字數</span><span class="stat-val" id="stat-zh">0</span></div>
+      <div class="stat-item"><span class="stat-key">標點符號</span><span class="stat-val" id="stat-punct">0</span></div>
+      <div class="stat-item"><span class="stat-key">段落數</span><span class="stat-val" id="stat-para">0</span></div>
+      <div class="stat-item"><span class="stat-key">預估閱讀時間</span><span class="stat-val" id="stat-read">0 分鐘</span></div>
+      <div class="stat-item"><span class="stat-key">目標字數</span><span class="stat-val" id="stat-goal">未設定</span></div>
+    </div>
+
+    <!-- TOC -->
+    <div class="sidebar-section">
+      <div class="sidebar-label">目錄</div>
+      <ul id="toc-list"><li style="color:var(--muted);font-size:12px;">尚無標題</li></ul>
+    </div>
+  </div>
+
+  <!-- EDITOR -->
+  <div id="editor-wrap">
+    <div id="editor"
+      contenteditable="true"
+      spellcheck="false"
+      data-placeholder="開始寫作…"
+      oninput="onEditorInput()"
+      onkeydown="onEditorKeydown(event)"
+    ></div>
+  </div>
+
+</div>
+
+<!-- BOTTOM BAR -->
+<div id="bottombar">
+  <span>字數 <b id="bb-total">0</b></span>
+  <span class="dot">·</span>
+  <span>段落 <b id="bb-para">0</b></span>
+  <span class="dot">·</span>
+  <span id="bb-goal-info">目標：未設定</span>
+  <span class="dot">·</span>
+  <span id="bb-timer">計時：00:00</span>
+  <span class="dot">·</span>
+  <span id="bb-save">已自動儲存</span>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- ── MODALS ── -->
+
+<!-- Goal Modal -->
+<div class="modal-overlay" id="goal-modal">
+  <div class="modal">
+    <h2>🎯 設定寫作目標</h2>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:8px;">輸入你的目標字數</p>
+    <input type="number" id="goal-modal-input" min="1" placeholder="例：1000" />
+    <div class="modal-row-btns">
+      <button class="modal-action-btn" onclick="closeGoalModal()">取消</button>
+      <button class="modal-action-btn primary" onclick="applyGoal()">確認目標</button>
+    </div>
+  </div>
+</div>
+
+<!-- Export Modal -->
+<div class="modal-overlay" id="export-modal">
+  <div class="modal">
+    <h2>📤 匯出文章</h2>
+    <div class="modal-row">
+      <button class="modal-btn" onclick="exportPDF()">
+        <span class="icon">📄</span> 匯出 PDF
+      </button>
+      <button class="modal-btn" onclick="exportWord()">
+        <span class="icon">📝</span> 匯出 Word (.docx)
+      </button>
+      <button class="modal-btn" onclick="exportTxt()">
+        <span class="icon">🗒️</span> 匯出純文字
+      </button>
+    </div>
+    <button class="modal-close" onclick="closeExportModal()">取消</button>
+  </div>
+</div>
+
+<!-- Correction Modal -->
+<div class="modal-overlay" id="correction-modal">
+  <div class="modal" style="max-width:600px;">
+    <h2>✏️ 校正與轉換</h2>
+    <div id="correction-area" contenteditable="true"></div>
+    <div class="modal-row-btns" style="margin-bottom:10px;">
+      <button class="modal-action-btn" onclick="loadCurrentText()">↓ 載入目前文字</button>
+      <button class="modal-action-btn" onclick="toFullwidth()">全形標點</button>
+      <button class="modal-action-btn" onclick="toHalfwidth()">半形標點</button>
+      <button class="modal-action-btn" onclick="removeDupSpaces()">清除多餘空格</button>
+    </div>
+    <div class="modal-row-btns">
+      <button class="modal-action-btn" onclick="closeCorrectionModal()">取消</button>
+      <button class="modal-action-btn primary" onclick="applyCorrectionText()">✓ 套用到編輯器</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── STATE ───
+let goalChars = 0;
+let timerRunning = false;
+let timerSeconds = 0;
+let timerInterval = null;
+let sidebarOpen = true;
+let autoSaveInterval;
+
+// ─── EDITOR INPUT ───
+function onEditorInput() {
+  updateStats();
+  updateProgress();
+  updateTOC();
+  scheduleSave();
+}
+
+function onEditorKeydown(e) {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    document.execCommand('insertText', false, '\u3000');
+  }
+}
+
+// ─── STATS ───
+function getPlainText() {
+  return document.getElementById('editor').innerText || '';
+}
+
+const PUNCT_REGEX = /[，。！？、；：「」『』（）【】〔〕…—～·《》〈〉""'',.!?;:()\[\]{}'"\-\/\\|@#$%^&*+=~`]/g;
+const ZH_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf\uff00-\uffef]/g;
+
+function countStats(text) {
+  const total = text.replace(/\n/g, '').length;
+  const puncts = (text.match(PUNCT_REGEX) || []).length;
+  const noP = text.replace(PUNCT_REGEX, '').replace(/\s/g, '').length;
+  const zh = (text.match(ZH_REGEX) || []).length;
+  const words = (text.replace(ZH_REGEX, ' ').match(/\b\w+\b/g) || []).length;
+  const paras = text.split('\n').filter(l => l.trim().length > 0).length;
+  const readMin = Math.max(1, Math.round((zh + words * 2) / 350));
+  return { total, puncts, noP, zh, words, paras, readMin };
+}
+
+function updateStats() {
+  const text = getPlainText();
+  const s = countStats(text);
+
+  document.getElementById('stat-total').textContent = s.total;
+  document.getElementById('stat-no-punct').textContent = s.noP;
+  document.getElementById('stat-words').textContent = s.words;
+  document.getElementById('stat-zh').textContent = s.zh;
+  document.getElementById('stat-punct').textContent = s.puncts;
+  document.getElementById('stat-para').textContent = s.paras;
+  document.getElementById('stat-read').textContent = s.readMin + ' 分鐘';
+
+  document.getElementById('bb-total').textContent = s.total;
+  document.getElementById('bb-para').textContent = s.paras;
+}
+
+function updateProgress() {
+  const text = getPlainText();
+  const s = countStats(text);
+  const used = s.total;
+
+  let pct = 0;
+  if (goalChars > 0) {
+    pct = Math.min(100, Math.round((used / goalChars) * 100));
+    const remaining = Math.max(0, goalChars - used);
+    document.getElementById('ring-remaining').textContent = remaining.toLocaleString();
+    document.getElementById('bb-goal-info').textContent = `目標：${goalChars} 字 (${pct}%)`;
+    document.getElementById('stat-goal').textContent = goalChars.toLocaleString();
+  } else {
+    document.getElementById('ring-remaining').textContent = '--';
+    document.getElementById('bb-goal-info').textContent = '目標：未設定';
+    document.getElementById('stat-goal').textContent = '未設定';
+  }
+
+  document.getElementById('progress-pct').textContent = pct + '%';
+  document.getElementById('progress-bar-inner').style.width = pct + '%';
+  document.getElementById('ring-pct-text').textContent = pct + '%';
+  document.getElementById('sidebar-progress-fill').style.width = pct + '%';
+
+  const circumference = 263.9;
+  const offset = circumference - (pct / 100) * circumference;
+  document.getElementById('ring-progress').style.strokeDashoffset = offset;
+
+  // Color ring based on progress
+  const ring = document.getElementById('ring-progress');
+  if (pct >= 100) ring.style.stroke = '#4caf50';
+  else if (pct >= 75) ring.style.stroke = '#c8813a';
+  else ring.style.stroke = 'var(--accent)';
+}
+
+// ─── TOC ───
+function updateTOC() {
+  const editor = document.getElementById('editor');
+  const headings = editor.querySelectorAll('h1, h2, h3');
+  const toc = document.getElementById('toc-list');
+  toc.innerHTML = '';
+  if (headings.length === 0) {
+    toc.innerHTML = '<li style="color:var(--muted);font-size:12px;">尚無標題</li>';
+    return;
+  }
+  headings.forEach((h, i) => {
+    h.id = 'heading-' + i;
+    const li = document.createElement('li');
+    li.className = h.tagName.toLowerCase();
+    li.textContent = h.textContent;
+    li.onclick = () => h.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    toc.appendChild(li);
+  });
+}
+
+// ─── TIMER ───
+function toggleTimer() {
+  const btn = document.getElementById('btn-timer');
+  if (!timerRunning) {
+    timerRunning = true;
+    btn.textContent = '⏸ 暫停';
+    btn.classList.add('active');
+    timerInterval = setInterval(() => {
+      timerSeconds++;
+      updateTimerDisplay();
+    }, 1000);
+  } else {
+    timerRunning = false;
+    btn.textContent = '▶ 計時';
+    btn.classList.remove('active');
+    clearInterval(timerInterval);
+  }
+}
+
+function updateTimerDisplay() {
+  const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+  const s = String(timerSeconds % 60).padStart(2, '0');
+  const display = m + ':' + s;
+  document.getElementById('timer-display').textContent = display;
+  document.getElementById('bb-timer').textContent = '計時：' + display;
+}
+
+// ─── GOAL ───
+function openGoalModal() {
+  document.getElementById('goal-modal-input').value = goalChars || '';
+  document.getElementById('goal-modal').classList.add('open');
+  setTimeout(() => document.getElementById('goal-modal-input').focus(), 100);
+}
+function closeGoalModal() { document.getElementById('goal-modal').classList.remove('open'); }
+function applyGoal() {
+  const val = parseInt(document.getElementById('goal-modal-input').value);
+  if (val > 0) {
+    goalChars = val;
+    updateProgress();
+    showToast('目標設定：' + val.toLocaleString() + ' 字');
+  }
+  closeGoalModal();
+}
+document.getElementById('goal-modal-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') applyGoal();
+  if (e.key === 'Escape') closeGoalModal();
+});
+
+// ─── FORMATTING ───
+function execCmd(cmd, val) {
+  document.getElementById('editor').focus();
+  document.execCommand(cmd, false, val || null);
+}
+
+function applyHeading(tag) {
+  document.getElementById('editor').focus();
+  if (!tag) {
+    document.execCommand('formatBlock', false, '<p>');
+  } else {
+    document.execCommand('formatBlock', false, '<' + tag + '>');
+  }
+  document.getElementById('heading-select').value = '';
+  updateTOC();
+}
+
+function applyFontSize(size) {
+  if (!size) return;
+  document.getElementById('editor').focus();
+  document.execCommand('fontSize', false, size);
+  document.getElementById('font-size-select').value = '';
+}
+
+function applyColor(color) {
+  document.getElementById('editor').focus();
+  document.execCommand('foreColor', false, color);
+}
+
+function insertHR() {
+  document.getElementById('editor').focus();
+  document.execCommand('insertHTML', false, '<hr style="border:none;border-top:2px solid #e0dbd0;margin:20px 0;"/>');
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'b') { e.preventDefault(); execCmd('bold'); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'i') { e.preventDefault(); execCmd('italic'); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'u') { e.preventDefault(); execCmd('underline'); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveToLocal(); showToast('已儲存'); }
+});
+
+// ─── SIDEBAR ───
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar');
+  sidebarOpen = !sidebarOpen;
+  sb.classList.toggle('collapsed', !sidebarOpen);
+}
+
+// ─── COPY ───
+function copyText() {
+  const text = getPlainText();
+  navigator.clipboard.writeText(text).then(() => showToast('文字已複製到剪貼板'));
+}
+
+// ─── CORRECTION MODAL ───
+function openCorrectionModal() {
+  document.getElementById('correction-modal').classList.add('open');
+  loadCurrentText();
+}
+function closeCorrectionModal() { document.getElementById('correction-modal').classList.remove('open'); }
+
+function loadCurrentText() {
+  const area = document.getElementById('correction-area');
+  area.innerText = getPlainText();
+}
+
+function toFullwidth() {
+  const area = document.getElementById('correction-area');
+  area.innerText = area.innerText
+    .replace(/,/g, '，')
+    .replace(/\./g, '。')
+    .replace(/!/g, '！')
+    .replace(/\?/g, '？')
+    .replace(/;/g, '；')
+    .replace(/:/g, '：')
+    .replace(/\(/g, '（')
+    .replace(/\)/g, '）')
+    .replace(/\[/g, '【')
+    .replace(/\]/g, '】');
+  showToast('已轉換為全形標點');
+}
+
+function toHalfwidth() {
+  const area = document.getElementById('correction-area');
+  area.innerText = area.innerText
+    .replace(/，/g, ',')
+    .replace(/。/g, '.')
+    .replace(/！/g, '!')
+    .replace(/？/g, '?')
+    .replace(/；/g, ';')
+    .replace(/：/g, ':')
+    .replace(/（/g, '(')
+    .replace(/）/g, ')')
+    .replace(/【/g, '[')
+    .replace(/】/g, ']');
+  showToast('已轉換為半形標點');
+}
+
+function removeDupSpaces() {
+  const area = document.getElementById('correction-area');
+  area.innerText = area.innerText.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n');
+  showToast('已清除多餘空格');
+}
+
+function applyCorrectionText() {
+  const area = document.getElementById('correction-area');
+  const newText = area.innerText;
+  const editor = document.getElementById('editor');
+  // Apply as plain text, maintaining line breaks
+  editor.innerText = newText;
+  closeCorrectionModal();
+  onEditorInput();
+  showToast('已套用校正文字');
+}
+
+// ─── EXPORT ───
+function openExportModal() { document.getElementById('export-modal').classList.add('open'); }
+function closeExportModal() { document.getElementById('export-modal').classList.remove('open'); }
+
+function getDocTitle() {
+  const editor = document.getElementById('editor');
+  const h1 = editor.querySelector('h1');
+  return h1 ? h1.textContent.trim() : '我的文章';
+}
+
+function exportTxt() {
+  const text = getPlainText();
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = getDocTitle() + '.txt'; a.click();
+  closeExportModal(); showToast('已匯出純文字檔');
+}
+
+function exportPDF() {
+  const editor = document.getElementById('editor');
+  const title = getDocTitle();
+  const htmlContent = editor.innerHTML;
+  const stats = countStats(getPlainText());
+
+  const printWindow = window.open('', '_blank', 'width=900,height=700');
+  printWindow.document.write(`<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>${title}</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@300;400;500;700&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  body { font-family: 'Noto Serif TC', serif; font-size: 14pt; line-height: 2; color: #1a1a2e; padding: 40px 60px; max-width: 800px; margin: 0 auto; }
+  h1 { font-size: 24pt; border-bottom: 2px solid #e0dbd0; padding-bottom: 6px; margin: 20px 0 10px; }
+  h2 { font-size: 18pt; margin: 18px 0 8px; }
+  h3 { font-size: 14pt; margin: 14px 0 6px; }
+  .meta { color: #8a8a9a; font-size: 10pt; font-family: 'Noto Sans TC', sans-serif; border-top: 1px solid #e0dbd0; margin-top: 40px; padding-top: 10px; }
+  @media print { body { padding: 20px; } }
+</style>
+</head>
+<body>
+${htmlContent}
+<div class="meta">字數：${stats.total} ｜ 段落：${stats.paras} ｜ 預估閱讀時間：${stats.readMin} 分鐘</div>
+<script>window.onload = function() { setTimeout(function(){ window.print(); window.close(); }, 300); }<\/script>
+</body>
+</html>`);
+  printWindow.document.close();
+  closeExportModal(); showToast('正在準備 PDF…');
+}
+
+function exportWord() {
+  const editor = document.getElementById('editor');
+  const title = getDocTitle();
+  const htmlContent = editor.innerHTML;
+
+  const mhtml = `MIME-Version: 1.0
+Content-Type: multipart/related; boundary="boundary"
+
+--boundary
+Content-Type: text/html; charset="utf-8"
+
+<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="utf-8">
+<title>${title}</title>
+<style>
+body { font-family: '標楷體', 'Noto Serif TC', serif; font-size: 12pt; line-height: 1.8; color: #000; }
+h1 { font-size: 18pt; border-bottom: 1pt solid #ccc; margin: 12pt 0 6pt; }
+h2 { font-size: 14pt; margin: 10pt 0 5pt; }
+h3 { font-size: 12pt; margin: 8pt 0 4pt; }
+</style>
+</head>
+<body>
+${htmlContent}
+</body>
+</html>
+
+--boundary--`;
+
+  const blob = new Blob(['\ufeff' + `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:'標楷體',serif;font-size:12pt;line-height:2;} h1{font-size:18pt;} h2{font-size:14pt;} h3{font-size:12pt;}</style></head><body>${htmlContent}</body></html>`], 
+    { type: 'application/msword;charset=utf-8' });
+  const a = document.createElement('a'); 
+  a.href = URL.createObjectURL(blob);
+  a.download = title + '.doc'; 
+  a.click();
+  closeExportModal(); showToast('已匯出 Word 文件');
+}
+
+// ─── AUTO SAVE ───
+let saveTimeout;
+function scheduleSave() {
+  clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(() => {
+    saveToLocal();
+    document.getElementById('bb-save').textContent = '已自動儲存 ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit',minute:'2-digit'});
+  }, 1500);
+}
+
+function saveToLocal() {
+  try {
+    localStorage.setItem('mobipen_content', document.getElementById('editor').innerHTML);
+    localStorage.setItem('mobipen_goal', goalChars);
+    localStorage.setItem('mobipen_timer', timerSeconds);
+  } catch(e) {}
+}
+
+function loadFromLocal() {
+  try {
+    const content = localStorage.getItem('mobipen_content');
+    if (content) document.getElementById('editor').innerHTML = content;
+    const goal = parseInt(localStorage.getItem('mobipen_goal'));
+    if (goal > 0) { goalChars = goal; }
+    const timer = parseInt(localStorage.getItem('mobipen_timer'));
+    if (timer > 0) { timerSeconds = timer; updateTimerDisplay(); }
+  } catch(e) {}
+}
+
+// ─── TOAST ───
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ─── CLOSE MODALS ON OVERLAY CLICK ───
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.remove('open');
+  });
+});
+
+// ─── INIT ───
+window.addEventListener('load', () => {
+  loadFromLocal();
+  updateStats();
+  updateProgress();
+  updateTOC();
+  document.getElementById('editor').focus();
+  showToast('歡迎使用墨筆寫作工具 ✍️');
+});
+</script>
+</body>
+</html>
